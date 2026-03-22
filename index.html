@@ -1014,6 +1014,8 @@ addBtn.addEventListener('click', () => {
 
 resetBtn.addEventListener('click', () => {
   creatures = [];
+  dragTarget = null;
+  hideStatsBubble();
   buildTerrain(); // re-randomize terrain
   updateCapUI();
   labelRow.style.display = 'none';
@@ -1094,6 +1096,13 @@ canvas.addEventListener('pointermove', e => {
   if (dragPointerHistory.length > DRAG_HISTORY_SIZE) dragPointerHistory.shift();
 });
 
+function endDrag() {
+  if (!dragTarget) return;
+  dragTarget.state = STATES.WANDERING;
+  dragTarget = null;
+  dragPointerHistory = [];
+}
+
 canvas.addEventListener('pointerup', e => {
   if (!dragTarget) return;
   // Compute release velocity from pointer history
@@ -1111,9 +1120,11 @@ canvas.addEventListener('pointerup', e => {
       dragTarget.vy = len > 0 ? rawVy / len * clampedLen : 0;
     }
   }
-  dragTarget.state = STATES.WANDERING;
-  dragTarget = null;
-  dragPointerHistory = [];
+  endDrag();
+});
+
+canvas.addEventListener('pointercancel', e => {
+  endDrag();
 });
 </script>
 </body>
