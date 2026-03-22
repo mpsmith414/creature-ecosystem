@@ -772,7 +772,8 @@ class Creature {
         // Linger
         this.lingerTimer = (this.lingerTimer || 0) + 16;
         if (this.lingerTimer < CONFIG.CURIOUS_LINGER_MS) {
-          this.vx *= 0.85; this.vy *= 0.85;
+          this.vx *= 0.85;
+          this.vy = (this.zone === 'walker') ? 0 : this.vy * 0.85;
           this.state = STATES.CURIOUS;
           return;
         }
