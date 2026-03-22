@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Creature Ecosystem</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0a0a12; overflow: hidden; font-family: sans-serif; }
+    canvas { display: block; }
+    #ui-panel {
+      position: fixed; bottom: 20px; left: 20px;
+      background: rgba(10,10,20,0.85); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px; padding: 14px 16px; width: 220px;
+      backdrop-filter: blur(8px); color: #fff; z-index: 10;
+    }
+    #ui-panel h3 { font-size: 13px; color: rgba(255,255,255,0.5); margin-bottom: 10px; letter-spacing: 0.05em; }
+    #drop-zone {
+      border: 2px dashed rgba(255,255,255,0.2); border-radius: 8px;
+      padding: 16px; text-align: center; font-size: 12px;
+      color: rgba(255,255,255,0.4); cursor: pointer; transition: border-color 0.2s;
+    }
+    #drop-zone:hover, #drop-zone.dragover { border-color: rgba(255,255,255,0.5); }
+    #file-input { display: none; }
+    #label-row { margin-top: 10px; display: none; }
+    #label-row input {
+      width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.07); color: #fff; font-size: 12px;
+    }
+    #add-btn, #reset-btn {
+      width: 100%; margin-top: 8px; padding: 7px; border-radius: 6px;
+      border: none; font-size: 12px; cursor: pointer; transition: opacity 0.2s;
+    }
+    #add-btn { background: rgba(100,160,255,0.25); color: #aad4ff; }
+    #add-btn:disabled { opacity: 0.35; cursor: default; }
+    #reset-btn { background: rgba(255,80,80,0.15); color: #ffaaaa; }
+    #count-msg { font-size: 11px; color: rgba(255,120,120,0.7); margin-top: 6px; display: none; }
+    #stats-bubble {
+      position: fixed; background: rgba(10,10,20,0.9); border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #fff;
+      pointer-events: none; display: none; z-index: 20; min-width: 140px;
+    }
+    #stats-bubble .stat-label { color: rgba(255,255,255,0.45); font-size: 10px; margin-top: 4px; }
+  </style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<div id="ui-panel">
+  <h3>CREATURE ECOSYSTEM</h3>
+  <div id="drop-zone">
+    Drop image here<br><span style="font-size:10px;opacity:0.6">or click to browse</span>
+  </div>
+  <input type="file" id="file-input" accept="image/*">
+  <div id="label-row">
+    <input type="text" id="label-input" placeholder="What is this?">
+  </div>
+  <button id="add-btn" style="display:none">Add Creature</button>
+  <div id="count-msg">Max creatures reached — reset to add more</div>
+  <button id="reset-btn">Reset World</button>
+</div>
+
+<div id="stats-bubble"></div>
+
+<script>
+// ─────────────────────────────────────────────
+// CONFIG
+// ─────────────────────────────────────────────
+const CONFIG = {
+  TERRAIN_Y: 0.55,
+  WATER_Y: 0.75,
+  TERRAIN_AMP_FRAC: 0.06,
+  TERRAIN_FREQ: 3,
+  CREATURE_SIZE: 48,
+  SPEED_WANDER: 1.2,
+  SPEED_FLOCK: 1.5,
+  SPEED_CURIOUS: 0.8,
+  SPEED_FLEE: 2.8,
+  SPEED_CHASE: 2.2,
+  RADIUS_FLOCK: 120,
+  RADIUS_CURIOUS: 160,
+  RADIUS_THREAT: 200,
+  RADIUS_SEPARATION: 55,
+  W_SEPARATION: 1.6,
+  W_ALIGNMENT: 1.0,
+  W_COHESION: 0.8,
+  ZONE_FORCE: 0.08,
+  ZONE_FORCE_MAX: 2.0,
+  CURIOUS_LINGER_MS: 2000,
+  MAX_CREATURES: 30,
+  WANDER_ANGLE_DRIFT: 0.08,
+};
+
+// ─────────────────────────────────────────────
+// WORLD  (stub — filled in Task 2)
+// ─────────────────────────────────────────────
+
+// ─────────────────────────────────────────────
+// COLOR_EXTRACTOR  (stub — filled in Task 3)
+// ─────────────────────────────────────────────
+
+// ─────────────────────────────────────────────
+// CLASSIFIER  (stub — filled in Task 4)
+// ─────────────────────────────────────────────
+
+// ─────────────────────────────────────────────
+// TEMPLATES  (stub — filled in Tasks 5–6)
+// ─────────────────────────────────────────────
+
+// ─────────────────────────────────────────────
+// CREATURE  (stub — filled in Task 7)
+// ─────────────────────────────────────────────
+
+// ─────────────────────────────────────────────
+// STEERING  (stub — filled in Task 8)
+// ─────────────────────────────────────────────
+
+// ─────────────────────────────────────────────
+// GAME_LOOP
+// ─────────────────────────────────────────────
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let creatures = [];
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  if (typeof buildTerrain === 'function') buildTerrain();
+}
+window.addEventListener('resize', resize);
+resize();
+
+function loop() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (typeof drawWorld === 'function') drawWorld(ctx);
+  // creatures updated + drawn in Task 7+
+  requestAnimationFrame(loop);
+}
+loop();
+
+// ─────────────────────────────────────────────
+// UI  (stub — filled in Tasks 9–10)
+// ─────────────────────────────────────────────
+</script>
+</body>
+</html>
