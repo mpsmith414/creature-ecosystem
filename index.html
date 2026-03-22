@@ -171,8 +171,41 @@ function drawWorld(ctx) {
 }
 
 // ─────────────────────────────────────────────
-// COLOR_EXTRACTOR  (stub — filled in Task 3)
+// COLOR_EXTRACTOR
 // ─────────────────────────────────────────────
+function extractColors(imgEl) {
+  const size = 50;
+  const offscreen = document.createElement('canvas');
+  offscreen.width = size; offscreen.height = size;
+  const c = offscreen.getContext('2d');
+  c.drawImage(imgEl, 0, 0, size, size);
+  const data = c.getImageData(0, 0, size, size).data;
+
+  // 16^3 color cube bucketing
+  const buckets = {};
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i+1], b = data[i+2], a = data[i+3];
+    if (a < 128) continue;
+    const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+    if (lum > 0.88 || lum < 0.10) continue; // skip near-white/black
+    const key = `${Math.round(r/17)}_${Math.round(g/17)}_${Math.round(b/17)}`;
+    buckets[key] = (buckets[key] || { r: 0, g: 0, b: 0, n: 0 });
+    buckets[key].r += r; buckets[key].g += g; buckets[key].b += b; buckets[key].n++;
+  }
+
+  const sorted = Object.values(buckets).sort((a, b) => b.n - a.n);
+
+  function toHex(bucket) {
+    const r = Math.round(bucket.r / bucket.n).toString(16).padStart(2, '0');
+    const g = Math.round(bucket.g / bucket.n).toString(16).padStart(2, '0');
+    const b = Math.round(bucket.b / bucket.n).toString(16).padStart(2, '0');
+    return `#${r}${g}${b}`;
+  }
+
+  const color1 = sorted[0] ? toHex(sorted[0]) : '#888888';
+  const color2 = sorted[1] ? toHex(sorted[1]) : '#aaaaaa';
+  return [color1, color2];
+}
 
 // ─────────────────────────────────────────────
 // CLASSIFIER  (stub — filled in Task 4)
