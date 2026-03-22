@@ -931,13 +931,190 @@ function loop() {
   if (typeof drawWorld === 'function') drawWorld(ctx);
   creatures.forEach(c => c.update(creatures));
   creatures.forEach(c => c.draw(ctx));
+  if (activeBubbleCreature) {
+    const el = document.getElementById('bubble-state');
+    if (el) el.textContent = STATE_NAMES[activeBubbleCreature.state];
+  }
   requestAnimationFrame(loop);
 }
 loop();
 
 // ─────────────────────────────────────────────
-// UI  (stub — filled in Tasks 9–10)
+// UI
 // ─────────────────────────────────────────────
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const labelRow = document.getElementById('label-row');
+const labelInput = document.getElementById('label-input');
+const addBtn = document.getElementById('add-btn');
+const resetBtn = document.getElementById('reset-btn');
+const countMsg = document.getElementById('count-msg');
+
+let pendingImg = null;
+let pendingColors = null;
+
+function updateCapUI() {
+  const atCap = creatures.length >= CONFIG.MAX_CREATURES;
+  addBtn.disabled = atCap;
+  countMsg.style.display = atCap ? 'block' : 'none';
+}
+
+async function handleImageFile(file) {
+  if (!file || !file.type.startsWith('image/')) {
+    alert('Please upload an image file.');
+    return;
+  }
+
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = async () => {
+    pendingImg = img;
+    pendingColors = extractColors(img);
+
+    // Try classification
+    const detected = await classifyImage(img);
+    labelInput.value = detected || '';
+    labelInput.placeholder = detected ? `Looks like: ${detected}` : 'What is this?';
+    labelRow.style.display = 'block';
+    addBtn.style.display = 'block';
+    updateCapUI();
+    URL.revokeObjectURL(url);
+  };
+  img.src = url;
+}
+
+dropZone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) handleImageFile(e.target.files[0]);
+  fileInput.value = '';
+});
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) handleImageFile(e.dataTransfer.files[0]);
+});
+
+addBtn.addEventListener('click', () => {
+  if (creatures.length >= CONFIG.MAX_CREATURES) return;
+  const rawLabel = labelInput.value.trim() || labelInput.placeholder.replace('Looks like: ', '') || 'generic-walker';
+  const type = labelToType(rawLabel);
+  const [c1, c2] = pendingColors || ['#888888', '#aaaaaa'];
+  creatures.push(new Creature(type, c1, c2, rawLabel));
+
+  // Reset UI
+  labelRow.style.display = 'none';
+  addBtn.style.display = 'none';
+  labelInput.value = '';
+  pendingImg = null;
+  pendingColors = null;
+  updateCapUI();
+});
+
+resetBtn.addEventListener('click', () => {
+  creatures = [];
+  buildTerrain(); // re-randomize terrain
+  updateCapUI();
+  labelRow.style.display = 'none';
+  addBtn.style.display = 'none';
+  labelInput.value = '';
+  pendingImg = null;
+  pendingColors = null;
+  countMsg.style.display = 'none';
+});
+
+// ── STATS BUBBLE ──
+const statsBubble = document.getElementById('stats-bubble');
+let activeBubbleCreature = null;
+
+const STATE_NAMES = ['Wandering', 'Flocking', 'Curious', 'Fleeing', 'Chasing', 'Dragging'];
+const ZONE_NAMES = { walker: 'Ground', floater: 'Sky', swimmer: 'Water' };
+
+canvas.addEventListener('click', e => {
+  if (dragTarget) return; // was a drag, not a click
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const half = CONFIG.CREATURE_SIZE / 2;
+  const hit = creatures.find(c => Math.hypot(c.x - mx, c.y - my) < half);
+  if (hit) {
+    activeBubbleCreature = hit;
+    showStatsBubble(hit, e.clientX, e.clientY);
+  } else {
+    hideStatsBubble();
+  }
+});
+
+function showStatsBubble(c, cx, cy) {
+  statsBubble.innerHTML = `
+    <strong>${c.label || c.type}</strong>
+    <div class="stat-label">Type</div><div>${c.type}</div>
+    <div class="stat-label">Zone</div><div>${ZONE_NAMES[c.zone]}</div>
+    <div class="stat-label">State</div><div id="bubble-state">${STATE_NAMES[c.state]}</div>
+  `;
+  statsBubble.style.display = 'block';
+  statsBubble.style.left = `${cx + 12}px`;
+  statsBubble.style.top = `${cy - 10}px`;
+}
+
+function hideStatsBubble() {
+  statsBubble.style.display = 'none';
+  activeBubbleCreature = null;
+}
+
+// ── DRAG ──
+let dragTarget = null;
+let dragPointerHistory = [];
+const DRAG_HISTORY_SIZE = 5;
+
+canvas.addEventListener('pointerdown', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const half = CONFIG.CREATURE_SIZE / 2;
+  const hit = creatures.find(c => Math.hypot(c.x - mx, c.y - my) < half);
+  if (hit) {
+    dragTarget = hit;
+    dragTarget.state = STATES.DRAGGING;
+    dragPointerHistory = [{ x: mx, y: my, t: performance.now() }];
+    canvas.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (!dragTarget) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  dragTarget.x = mx;
+  dragTarget.y = my;
+  dragPointerHistory.push({ x: mx, y: my, t: performance.now() });
+  if (dragPointerHistory.length > DRAG_HISTORY_SIZE) dragPointerHistory.shift();
+});
+
+canvas.addEventListener('pointerup', e => {
+  if (!dragTarget) return;
+  // Compute release velocity from pointer history
+  if (dragPointerHistory.length >= 2) {
+    const oldest = dragPointerHistory[0];
+    const newest = dragPointerHistory[dragPointerHistory.length - 1];
+    const dt = (newest.t - oldest.t) / 1000 * 60; // convert to frames
+    if (dt > 0) {
+      const rawVx = (newest.x - oldest.x) / dt;
+      const rawVy = (newest.y - oldest.y) / dt;
+      const maxSpeed = CONFIG.SPEED_FLEE;
+      const len = Math.hypot(rawVx, rawVy);
+      const clampedLen = Math.min(len, maxSpeed);
+      dragTarget.vx = len > 0 ? rawVx / len * clampedLen : 0;
+      dragTarget.vy = len > 0 ? rawVy / len * clampedLen : 0;
+    }
+  }
+  dragTarget.state = STATES.WANDERING;
+  dragTarget = null;
+  dragPointerHistory = [];
+});
 </script>
 </body>
 </html>
