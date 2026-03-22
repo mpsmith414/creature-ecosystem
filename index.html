@@ -170,6 +170,14 @@ function drawWorld(ctx) {
   // Water surface shimmer
   ctx.fillStyle = 'rgba(0,120,200,0.15)';
   ctx.fillRect(0, waterY, W, 4);
+
+  // Animated water shimmer
+  const t = performance.now() / 1000;
+  for (let wx = 0; wx < W; wx += 60) {
+    const shimX = wx + Math.sin(t * 1.2 + wx * 0.05) * 20;
+    ctx.fillStyle = 'rgba(100,200,255,0.08)';
+    ctx.fillRect(shimX, waterY, 30, 3);
+  }
 }
 
 // ─────────────────────────────────────────────
@@ -849,6 +857,21 @@ class Creature {
     ctx.translate(this.x, this.y);
     if (this.facingLeft) ctx.scale(-1, 1);
     ctx.drawImage(this.img, -s / 2, -s / 2, s, s);
+    const dotColors = { [STATES.FLEEING]: '#ff4444', [STATES.CHASING]: '#ffaa00', [STATES.FLOCKING]: '#44ff88', [STATES.CURIOUS]: '#44aaff' };
+    if (dotColors[this.state]) {
+      ctx.beginPath();
+      ctx.arc(s * 0.3, -s * 0.3, 4, 0, Math.PI * 2);
+      ctx.fillStyle = dotColors[this.state];
+      ctx.fill();
+    }
+    if (this.zone === 'floater') {
+      ctx.globalAlpha = 0.18;
+      ctx.shadowColor = this.color1;
+      ctx.shadowBlur = 18;
+      ctx.drawImage(this.img, -s / 2, -s / 2, s, s);
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
   }
 }
