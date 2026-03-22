@@ -93,8 +93,82 @@ const CONFIG = {
 };
 
 // ─────────────────────────────────────────────
-// WORLD  (stub — filled in Task 2)
+// WORLD
 // ─────────────────────────────────────────────
+let terrainPoints = [];
+
+function buildTerrain() {
+  const W = canvas.width, H = canvas.height;
+  const baseY = CONFIG.TERRAIN_Y * H;
+  const A = CONFIG.TERRAIN_AMP_FRAC * H;
+  const F = CONFIG.TERRAIN_FREQ;
+  terrainPoints = [];
+  const steps = Math.ceil(W / 4);
+  for (let i = 0; i <= steps; i++) {
+    const x = (i / steps) * W;
+    const y = baseY
+      + A * Math.sin((x / W) * 2 * Math.PI * F)
+      + (A / 2) * Math.sin((x / W) * 2 * Math.PI * F * 2.3);
+    terrainPoints.push({ x, y });
+  }
+}
+
+function terrainYAt(x) {
+  if (terrainPoints.length === 0) return CONFIG.TERRAIN_Y * canvas.height;
+  const W = canvas.width;
+  const idx = Math.round((x / W) * (terrainPoints.length - 1));
+  const clamped = Math.max(0, Math.min(terrainPoints.length - 1, idx));
+  return terrainPoints[clamped].y;
+}
+
+function drawWorld(ctx) {
+  const W = canvas.width, H = canvas.height;
+  const waterY = CONFIG.WATER_Y * H;
+
+  // Sky gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, terrainYAt(W / 2));
+  sky.addColorStop(0, '#0a0a20');
+  sky.addColorStop(1, '#1a2a40');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, waterY);
+
+  // Ground band (between terrain and water)
+  const ground = ctx.createLinearGradient(0, CONFIG.TERRAIN_Y * H, 0, waterY);
+  ground.addColorStop(0, '#1a120a');
+  ground.addColorStop(1, '#100c06');
+  ctx.fillStyle = ground;
+  ctx.fillRect(0, CONFIG.TERRAIN_Y * H, W, waterY - CONFIG.TERRAIN_Y * H);
+
+  // Terrain polygon
+  ctx.beginPath();
+  ctx.moveTo(0, waterY);
+  terrainPoints.forEach(p => ctx.lineTo(p.x, p.y));
+  ctx.lineTo(W, waterY);
+  ctx.closePath();
+  const terrainGrad = ctx.createLinearGradient(0, CONFIG.TERRAIN_Y * H, 0, waterY);
+  terrainGrad.addColorStop(0, '#3a2a18');
+  terrainGrad.addColorStop(1, '#1e1408');
+  ctx.fillStyle = terrainGrad;
+  ctx.fill();
+
+  // Terrain surface line
+  ctx.beginPath();
+  terrainPoints.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+  ctx.strokeStyle = 'rgba(120,90,50,0.6)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Water
+  const waterGrad = ctx.createLinearGradient(0, waterY, 0, H);
+  waterGrad.addColorStop(0, 'rgba(0,40,80,0.9)');
+  waterGrad.addColorStop(1, 'rgba(0,20,50,0.95)');
+  ctx.fillStyle = waterGrad;
+  ctx.fillRect(0, waterY, W, H - waterY);
+
+  // Water surface shimmer
+  ctx.fillStyle = 'rgba(0,120,200,0.15)';
+  ctx.fillRect(0, waterY, W, 4);
+}
 
 // ─────────────────────────────────────────────
 // COLOR_EXTRACTOR  (stub — filled in Task 3)
