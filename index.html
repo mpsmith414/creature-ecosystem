@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Creature Ecosystem</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { background: #0a0a12; overflow: hidden; font-family: sans-serif; }
@@ -208,8 +210,104 @@ function extractColors(imgEl) {
 }
 
 // ─────────────────────────────────────────────
-// CLASSIFIER  (stub — filled in Task 4)
+// CLASSIFIER
 // ─────────────────────────────────────────────
+const LABEL_MAP = {
+  // Walkers
+  person: 'person', cat: 'cat', dog: 'dog', horse: 'horse',
+  bear: 'bear', elephant: 'elephant',
+  sheep: 'generic-walker', cow: 'generic-walker', zebra: 'generic-walker',
+  giraffe: 'generic-walker', bicycle: 'generic-walker', motorcycle: 'generic-walker',
+  car: 'generic-walker', truck: 'generic-walker', bus: 'generic-walker',
+  train: 'generic-walker', airplane: 'generic-walker', boat: 'generic-walker',
+  backpack: 'generic-walker', umbrella: 'generic-walker', handbag: 'generic-walker',
+  tie: 'generic-walker', suitcase: 'generic-walker', frisbee: 'generic-walker',
+  skis: 'generic-walker', snowboard: 'generic-walker', 'sports ball': 'generic-walker',
+  kite: 'generic-walker', 'baseball bat': 'generic-walker', 'baseball glove': 'generic-walker',
+  skateboard: 'generic-walker', surfboard: 'generic-walker', 'tennis racket': 'generic-walker',
+  bottle: 'generic-walker', 'wine glass': 'generic-walker', cup: 'generic-walker',
+  fork: 'generic-walker', knife: 'generic-walker', spoon: 'generic-walker',
+  bowl: 'generic-walker', banana: 'generic-walker', apple: 'generic-walker',
+  sandwich: 'generic-walker', orange: 'generic-walker', broccoli: 'generic-walker',
+  carrot: 'generic-walker', 'hot dog': 'generic-walker', pizza: 'generic-walker',
+  donut: 'generic-walker', cake: 'generic-walker', chair: 'generic-walker',
+  couch: 'generic-walker', 'potted plant': 'generic-walker', bed: 'generic-walker',
+  'dining table': 'generic-walker', toilet: 'generic-walker', tv: 'generic-walker',
+  laptop: 'generic-walker', mouse: 'generic-walker', remote: 'generic-walker',
+  keyboard: 'generic-walker', 'cell phone': 'generic-walker', microwave: 'generic-walker',
+  oven: 'generic-walker', toaster: 'generic-walker', sink: 'generic-walker',
+  refrigerator: 'generic-walker', book: 'generic-walker', clock: 'generic-walker',
+  vase: 'generic-walker', scissors: 'generic-walker', 'teddy bear': 'generic-walker',
+  'hair drier': 'generic-walker', toothbrush: 'generic-walker',
+  // Floaters
+  bird: 'bird',
+};
+
+const KEYWORD_MAP = [
+  [['dinosaur','dino','t-rex','t rex','raptor','triceratops','stegosaurus'], 'dinosaur'],
+  [['dragon'], 'dragon'],
+  [['ghost','spirit','specter'], 'ghost'],
+  [['butterfly'], 'butterfly'],
+  [['bat'], 'bat'],
+  [['balloon'], 'balloon'],
+  [['fish'], 'fish'],
+  [['shark'], 'shark'],
+  [['whale'], 'whale'],
+  [['octopus'], 'octopus'],
+  [['jellyfish'], 'jellyfish'],
+  [['crab','seahorse','sea horse'], 'generic-swimmer'],
+  [['robot','bot','android','mech'], 'robot'],
+];
+
+const ZONE_MAP = {
+  walker:  ['person','cat','dog','horse','bear','elephant','dinosaur','robot','generic-walker'],
+  floater: ['ghost','bird','butterfly','bat','dragon','balloon','generic-floater'],
+  swimmer: ['fish','shark','whale','octopus','jellyfish','generic-swimmer'],
+};
+
+function labelToType(rawLabel) {
+  const label = rawLabel.trim().toLowerCase();
+  if (LABEL_MAP[label]) return LABEL_MAP[label];
+  for (const [keywords, type] of KEYWORD_MAP) {
+    if (keywords.some(k => label.includes(k))) return type;
+  }
+  // zone fallback by keyword
+  if (/ghost|spirit|angel|fairy|cloud|fly|float|sky/.test(label)) return 'generic-floater';
+  if (/fish|water|sea|ocean|swim|marine/.test(label)) return 'generic-swimmer';
+  return 'generic-walker';
+}
+
+function typeToZone(type) {
+  if (ZONE_MAP.floater.includes(type)) return 'floater';
+  if (ZONE_MAP.swimmer.includes(type)) return 'swimmer';
+  return 'walker';
+}
+
+// TF.js COCO-SSD — loaded asynchronously, may be null if CDN fails
+let cocoModel = null;
+async function loadClassifier() {
+  try {
+    cocoModel = await cocoSsd.load();
+    console.log('COCO-SSD ready');
+  } catch (e) {
+    console.warn('TF.js failed to load, classification disabled:', e);
+  }
+}
+
+async function classifyImage(imgEl) {
+  if (!cocoModel) return null;
+  try {
+    const preds = await cocoModel.detect(imgEl);
+    if (!preds.length) return null;
+    const best = preds.reduce((a, b) => a.score > b.score ? a : b);
+    if (best.score < 0.35) return null;
+    return best.class;
+  } catch (e) {
+    return null;
+  }
+}
+
+loadClassifier(); // fire-and-forget
 
 // ─────────────────────────────────────────────
 // TEMPLATES  (stub — filled in Tasks 5–6)
