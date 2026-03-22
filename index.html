@@ -729,14 +729,14 @@ class Creature {
 
   isPreyOf(other) { return other.predatorTypes.includes(this.type); }
 
-  update(creatures) {
+  update(creatures, dt = 16) {
     if (this.state === STATES.DRAGGING) return;
-    this._applyBehavior(creatures);
+    this._applyBehavior(creatures, dt);
     this._applyZoneForce();
     this._move();
   }
 
-  _applyBehavior(all) {
+  _applyBehavior(all, dt = 16) {
     const others = all.filter(c => c !== this && c.state !== STATES.DRAGGING);
 
     // Threat check (highest priority)
@@ -780,7 +780,7 @@ class Creature {
       const d = dist(this, nearest);
       if (d < CONFIG.RADIUS_SEPARATION) {
         // Linger
-        this.lingerTimer = (this.lingerTimer || 0) + 16;
+        this.lingerTimer = (this.lingerTimer || 0) + dt;
         if (this.lingerTimer < CONFIG.CURIOUS_LINGER_MS) {
           this.vx *= 0.85;
           this.vy = (this.zone === 'walker') ? 0 : this.vy * 0.85;
@@ -951,10 +951,13 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-function loop() {
+let lastTs = 0;
+function loop(ts) {
+  const dt = lastTs ? Math.min(ts - lastTs, 50) : 16; // cap at 50ms to handle tab-hidden spikes
+  lastTs = ts;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (typeof drawWorld === 'function') drawWorld(ctx);
-  creatures.forEach(c => c.update(creatures));
+  creatures.forEach(c => c.update(creatures, dt));
   creatures.forEach(c => c.draw(ctx));
   if (activeBubbleCreature) {
     const el = document.getElementById('bubble-state');
@@ -994,7 +997,11 @@ async function handleImageFile(file) {
   const img = new Image();
   img.onload = async () => {
     pendingImg = img;
-    pendingColors = extractColors(img);
+    try {
+      pendingColors = extractColors(img);
+    } catch (e) {
+      pendingColors = null; // fallback colors used at spawn time
+    }
 
     // Try classification
     const detected = await classifyImage(img);
@@ -1003,8 +1010,11 @@ async function handleImageFile(file) {
     labelRow.style.display = 'block';
     addBtn.style.display = 'block';
     updateCapUI();
+    // revokeObjectURL is called here (after extractColors and classifyImage) to avoid revoking
+    // the URL while TF.js is still decoding the image during the await above
     URL.revokeObjectURL(url);
   };
+  img.onerror = () => { alert('Could not load image. Please try a different file.'); };
   img.src = url;
 }
 
