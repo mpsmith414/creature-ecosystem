@@ -726,8 +726,69 @@ class Creature {
     this._move();
   }
 
-  _applyBehavior(creatures) {
-    // Full steering behavior applied in Task 8. For now: wander only.
+  _applyBehavior(all) {
+    const others = all.filter(c => c !== this && c.state !== STATES.DRAGGING);
+
+    // Threat check (highest priority)
+    const predators = others.filter(c => this.isPreyOf(c) && dist(this, c) < CONFIG.RADIUS_THREAT);
+    if (predators.length > 0) {
+      const nearest = predators.reduce((a, b) => dist(this, a) < dist(this, b) ? a : b);
+      const [vx, vy] = steerAway(this, nearest, CONFIG.SPEED_FLEE);
+      this.vx = vx; this.vy = (this.zone === 'walker') ? 0 : vy;
+      this.state = STATES.FLEEING;
+      return;
+    }
+
+    // Chase (second priority)
+    const prey = others.filter(c => this.isPredatorOf(c) && dist(this, c) < CONFIG.RADIUS_THREAT);
+    if (prey.length > 0) {
+      const nearest = prey.reduce((a, b) => dist(this, a) < dist(this, b) ? a : b);
+      const [vx, vy] = steerToward(this, nearest, CONFIG.SPEED_CHASE);
+      this.vx = vx; this.vy = (this.zone === 'walker') ? 0 : vy;
+      this.state = STATES.CHASING;
+      return;
+    }
+
+    // Flock (same-type neighbors)
+    const flockmates = others.filter(c => c.type === this.type && dist(this, c) < CONFIG.RADIUS_FLOCK);
+    if (flockmates.length >= 2) {
+      const [vx, vy] = steerFlock(this, flockmates);
+      this.vx = vx; this.vy = (this.zone === 'walker') ? 0 : vy;
+      this.state = STATES.FLOCKING;
+      return;
+    }
+
+    // Curious (different non-threat creature nearby)
+    const curious = others.filter(c =>
+      c.type !== this.type &&
+      !this.isPreyOf(c) &&
+      !this.isPredatorOf(c) &&
+      dist(this, c) < CONFIG.RADIUS_CURIOUS
+    );
+    if (curious.length > 0) {
+      const nearest = curious.reduce((a, b) => dist(this, a) < dist(this, b) ? a : b);
+      const d = dist(this, nearest);
+      if (d < CONFIG.RADIUS_SEPARATION) {
+        // Linger
+        this.lingerTimer = (this.lingerTimer || 0) + 16;
+        if (this.lingerTimer < CONFIG.CURIOUS_LINGER_MS) {
+          this.vx *= 0.85; this.vy *= 0.85;
+          this.state = STATES.CURIOUS;
+          return;
+        }
+        // Drift away after linger
+        this.lingerTimer = 0;
+      } else {
+        this.lingerTimer = 0;
+        const [vx, vy] = steerToward(this, nearest, CONFIG.SPEED_CURIOUS);
+        this.vx = vx; this.vy = (this.zone === 'walker') ? 0 : vy;
+        this.state = STATES.CURIOUS;
+        return;
+      }
+    }
+
+    // Default: wander
+    this.lingerTimer = 0;
     this._wander();
     this.state = STATES.WANDERING;
   }
@@ -792,8 +853,62 @@ class Creature {
 }
 
 // ─────────────────────────────────────────────
-// STEERING  (stub — filled in Task 8)
+// STEERING
 // ─────────────────────────────────────────────
+function dist(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function normalize(vx, vy, speed) {
+  const len = Math.hypot(vx, vy);
+  if (len < 0.001) return [0, 0];
+  return [vx / len * speed, vy / len * speed];
+}
+
+function steerFlock(creature, neighbors) {
+  let sepX = 0, sepY = 0, aliVx = 0, aliVy = 0, cohX = 0, cohY = 0;
+  let sepCount = 0, aliCount = 0, cohCount = 0;
+
+  for (const n of neighbors) {
+    const d = dist(creature, n);
+    if (d < CONFIG.RADIUS_SEPARATION) {
+      sepX += creature.x - n.x;
+      sepY += creature.y - n.y;
+      sepCount++;
+    }
+    if (d < CONFIG.RADIUS_FLOCK) {
+      aliVx += n.vx; aliVy += n.vy; aliCount++;
+      cohX += n.x; cohY += n.y; cohCount++;
+    }
+  }
+
+  let fx = 0, fy = 0;
+  if (sepCount > 0) {
+    const [sx, sy] = normalize(sepX / sepCount, sepY / sepCount, CONFIG.SPEED_FLOCK);
+    fx += sx * CONFIG.W_SEPARATION;
+    fy += sy * CONFIG.W_SEPARATION;
+  }
+  if (aliCount > 0) {
+    const [ax, ay] = normalize(aliVx / aliCount, aliVy / aliCount, CONFIG.SPEED_FLOCK);
+    fx += ax * CONFIG.W_ALIGNMENT;
+    fy += ay * CONFIG.W_ALIGNMENT;
+  }
+  if (cohCount > 0) {
+    const [cx, cy] = normalize(cohX / cohCount - creature.x, cohY / cohCount - creature.y, CONFIG.SPEED_FLOCK);
+    fx += cx * CONFIG.W_COHESION;
+    fy += cy * CONFIG.W_COHESION;
+  }
+
+  return normalize(fx, fy, CONFIG.SPEED_FLOCK);
+}
+
+function steerToward(creature, target, speed) {
+  return normalize(target.x - creature.x, target.y - creature.y, speed);
+}
+
+function steerAway(creature, threat, speed) {
+  return normalize(creature.x - threat.x, creature.y - threat.y, speed);
+}
 
 // ─────────────────────────────────────────────
 // GAME_LOOP
