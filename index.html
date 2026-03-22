@@ -668,8 +668,128 @@ SVG_FNS['generic-swimmer'] = (c1, c2) => `<svg xmlns="http://www.w3.org/2000/svg
 </svg>`;
 
 // ─────────────────────────────────────────────
-// CREATURE  (stub — filled in Task 7)
+// CREATURE
 // ─────────────────────────────────────────────
+const STATES = { WANDERING: 0, FLOCKING: 1, CURIOUS: 2, FLEEING: 3, CHASING: 4, DRAGGING: 5 };
+
+const PREDATOR_OF = {
+  shark: ['fish'], whale: ['fish'], cat: ['fish', 'bird'],
+  dinosaur: ['person'], bat: ['butterfly'], dragon: ['person', 'horse'], bear: ['fish'],
+};
+
+class Creature {
+  constructor(type, color1, color2, label) {
+    this.type = type;
+    this.zone = typeToZone(type);
+    this.color1 = color1.toLowerCase();
+    this.color2 = color2.toLowerCase();
+    this.label = label;
+    this.img = getCreatureImage(type, color1, color2);
+    this.state = STATES.WANDERING;
+    this.lingerTimer = 0;
+    this.wanderAngle = Math.random() * Math.PI * 2;
+    this.facingLeft = false;
+
+    // Spawn position within home zone
+    const W = canvas.width, H = canvas.height;
+    const waterY = CONFIG.WATER_Y * H;
+    const terrainMidY = CONFIG.TERRAIN_Y * H;
+
+    if (this.zone === 'swimmer') {
+      this.x = Math.random() * W;
+      this.y = waterY + Math.random() * (H - waterY - 20) + 10;
+    } else if (this.zone === 'floater') {
+      this.x = Math.random() * W;
+      this.y = Math.random() * terrainMidY * 0.85 + 20;
+    } else {
+      // walker — place on terrain surface
+      this.x = Math.random() * W;
+      this.y = terrainYAt(this.x);
+    }
+
+    const spd = CONFIG.SPEED_WANDER;
+    const a = Math.random() * Math.PI * 2;
+    this.vx = Math.cos(a) * spd;
+    this.vy = (this.zone === 'walker') ? 0 : Math.sin(a) * spd * 0.5;
+  }
+
+  get predatorTypes() { return PREDATOR_OF[this.type] || []; }
+
+  isPredatorOf(other) { return this.predatorTypes.includes(other.type); }
+
+  isPreyOf(other) { return other.predatorTypes.includes(this.type); }
+
+  update(creatures) {
+    if (this.state === STATES.DRAGGING) return;
+    this._applyBehavior(creatures);
+    this._applyZoneForce();
+    this._move();
+  }
+
+  _applyBehavior(creatures) {
+    // Full steering behavior applied in Task 8. For now: wander only.
+    this._wander();
+    this.state = STATES.WANDERING;
+  }
+
+  _wander() {
+    this.wanderAngle += (Math.random() - 0.5) * 2 * CONFIG.WANDER_ANGLE_DRIFT;
+    const speed = CONFIG.SPEED_WANDER;
+    this.vx = Math.cos(this.wanderAngle) * speed;
+    if (this.zone !== 'walker') {
+      this.vy = Math.sin(this.wanderAngle) * speed * 0.5;
+    }
+  }
+
+  _applyZoneForce() {
+    const H = canvas.height;
+    const waterY = CONFIG.WATER_Y * H;
+
+    if (this.zone === 'walker') {
+      // Hard floor: snap Y to terrain surface
+      const floorY = terrainYAt(this.x);
+      this.y = floorY;
+      this.vy = 0;
+    } else if (this.zone === 'floater') {
+      const maxY = CONFIG.TERRAIN_Y * H - 10;
+      if (this.y > maxY) {
+        const f = Math.min(CONFIG.ZONE_FORCE * (this.y - maxY), CONFIG.ZONE_FORCE_MAX);
+        this.vy -= f;
+      }
+      if (this.y < 10) this.vy += CONFIG.ZONE_FORCE_MAX * 0.5;
+    } else { // swimmer
+      if (this.y < waterY + 10) {
+        const f = Math.min(CONFIG.ZONE_FORCE * (waterY + 10 - this.y), CONFIG.ZONE_FORCE_MAX);
+        this.vy += f;
+      }
+      if (this.y > H - 10) this.vy -= CONFIG.ZONE_FORCE_MAX;
+    }
+  }
+
+  _move() {
+    const W = canvas.width;
+    // Horizontal wall bounce
+    if (this.x < 10) { this.vx = Math.abs(this.vx); }
+    if (this.x > W - 10) { this.vx = -Math.abs(this.vx); }
+
+    this.x += this.vx;
+    this.y += this.vy;
+    this.x = Math.max(0, Math.min(W, this.x));
+
+    if (this.vx < -0.1) this.facingLeft = true;
+    else if (this.vx > 0.1) this.facingLeft = false;
+  }
+
+  draw(ctx) {
+    const s = CONFIG.CREATURE_SIZE;
+    if (!this.img.complete) return;
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    if (this.facingLeft) ctx.scale(-1, 1);
+    ctx.drawImage(this.img, -s / 2, -s / 2, s, s);
+    ctx.restore();
+  }
+}
 
 // ─────────────────────────────────────────────
 // STEERING  (stub — filled in Task 8)
@@ -693,7 +813,8 @@ resize();
 function loop() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (typeof drawWorld === 'function') drawWorld(ctx);
-  // creatures updated + drawn in Task 7+
+  creatures.forEach(c => c.update(creatures));
+  creatures.forEach(c => c.draw(ctx));
   requestAnimationFrame(loop);
 }
 loop();
