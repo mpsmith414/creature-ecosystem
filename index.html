@@ -685,6 +685,8 @@ const PREDATOR_OF = {
   dinosaur: ['person'], bat: ['butterfly'], dragon: ['person', 'horse'], bear: ['fish'],
 };
 
+const DOT_COLORS = { [STATES.FLEEING]: '#ff4444', [STATES.CHASING]: '#ffaa00', [STATES.FLOCKING]: '#44ff88', [STATES.CURIOUS]: '#44aaff' };
+
 class Creature {
   constructor(type, color1, color2, label) {
     this.type = type;
@@ -857,20 +859,20 @@ class Creature {
     ctx.translate(this.x, this.y);
     if (this.facingLeft) ctx.scale(-1, 1);
     ctx.drawImage(this.img, -s / 2, -s / 2, s, s);
-    const dotColors = { [STATES.FLEEING]: '#ff4444', [STATES.CHASING]: '#ffaa00', [STATES.FLOCKING]: '#44ff88', [STATES.CURIOUS]: '#44aaff' };
-    if (dotColors[this.state]) {
-      ctx.beginPath();
-      ctx.arc(s * 0.3, -s * 0.3, 4, 0, Math.PI * 2);
-      ctx.fillStyle = dotColors[this.state];
-      ctx.fill();
-    }
     if (this.zone === 'floater') {
       ctx.globalAlpha = 0.18;
       ctx.shadowColor = this.color1;
       ctx.shadowBlur = 18;
       ctx.drawImage(this.img, -s / 2, -s / 2, s, s);
       ctx.shadowBlur = 0;
+      ctx.shadowColor = 'transparent';
       ctx.globalAlpha = 1;
+    }
+    if (DOT_COLORS[this.state]) {
+      ctx.beginPath();
+      ctx.arc(s * 0.3, -s * 0.3, 4, 0, Math.PI * 2);
+      ctx.fillStyle = DOT_COLORS[this.state];
+      ctx.fill();
     }
     ctx.restore();
   }
